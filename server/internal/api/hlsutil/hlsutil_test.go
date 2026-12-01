@@ -6,6 +6,25 @@ import (
 	"time"
 )
 
+func TestInjectStationName(t *testing.T) {
+	body := "#EXTM3U\n#EXT-X-VERSION:7\nseg00000.ts\n"
+	want := "#EXTM3U\n#EXT-X-KAST-STATION-NAME:Café \"DnB\", Live\n#EXT-X-VERSION:7\nseg00000.ts\n"
+	for _, eol := range []string{"\n", "\r\n"} {
+		playlist := strings.ReplaceAll(body, "\n", eol)
+		expected := strings.ReplaceAll(want, "\n", eol)
+		if out := InjectStationName(playlist, "  Café \"DnB\",\nLive  "); out != expected {
+			t.Errorf("expected single-line station name with %q line endings, got: %q", eol, out)
+		}
+	}
+	if out := InjectStationName(body, " \t\n"); out != body {
+		t.Errorf("expected unchanged body for an unset station name, got: %q", out)
+	}
+	invalid := "not a playlist\n" + body
+	if out := InjectStationName(invalid, "DnB"); out != invalid {
+		t.Errorf("expected unchanged body without a leading playlist header, got: %q", out)
+	}
+}
+
 func TestInjectNowPlaying(t *testing.T) {
 	body := "#EXTM3U\n#EXT-X-VERSION:7\nseg00000.ts\n"
 	since := time.Date(2026, 8, 17, 12, 0, 0, 0, time.UTC)
