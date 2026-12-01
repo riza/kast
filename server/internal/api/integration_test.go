@@ -437,20 +437,31 @@ func TestAPI_Mounts_Delete_NotFound(t *testing.T) {
 }
 
 func TestAPI_HLSPlaylistIncludesConfiguredStationNameWithoutTrackMetadata(t *testing.T) {
-	env := buildTestEnv(t)
-	_, err := env.mounts.Create(mount.CreateRequest{Name: "/radio", SourcePassword: "password123"})
-	require.NoError(t, err)
-	require.NoError(t, env.mounts.UpdatePlayerConfig("/radio", mount.PlayerConfigUpdate{StationName: "Andy DnB"}))
-	dir := env.segmenter.MountDir("radio")
-	require.NoError(t, os.MkdirAll(dir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "index.m3u8"), []byte("#EXTM3U\n#EXTINF:6,\nseg00000.ts\n"), 0o644))
+	for _, protocol := range []string{"HLS", "LL-HLS"} {
+		t.Run(protocol, func(t *testing.T) {
+			env := buildTestEnv(t)
+			_, err := env.mounts.Create(mount.CreateRequest{
+				Name: "/radio", SourcePassword: "password123", Protocol: protocol,
+			})
+			require.NoError(t, err)
+			require.NoError(t, env.mounts.UpdatePlayerConfig("/radio", mount.PlayerConfigUpdate{StationName: "DnB Radio"}))
+			dir := env.segmenter.MountDir("radio")
+			require.NoError(t, os.MkdirAll(dir, 0o755))
+			const segments = "#EXTINF:6,\nseg00000.ts\n"
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "index.m3u8"), []byte("#EXTM3U\n"+segments), 0o644))
 
-	resp := env.do(t, http.MethodGet, "/hls/radio/index.m3u8", nil, nil)
-	defer resp.Body.Close()
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	body, err := io.ReadAll(resp.Body)
-	require.NoError(t, err)
-	assert.Equal(t, "#EXTM3U\n#EXT-X-KAST-STATION-NAME:Andy DnB\n#EXTINF:6,\nseg00000.ts\n", string(body))
+			resp := env.do(t, http.MethodGet, "/hls/radio/index.m3u8", nil, nil)
+			defer resp.Body.Close()
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			want := "#EXTM3U\n"
+			if protocol == "LL-HLS" {
+				want += "#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=0.6\n"
+			}
+			assert.Equal(t, want+"#EXT-X-KAST-STATION-NAME:DnB Radio\n"+segments, string(body))
+		})
+	}
 }
 
 // ── Playlists CRUD ────────────────────────────────────────────────────────────

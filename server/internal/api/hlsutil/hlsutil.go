@@ -28,7 +28,16 @@ func InjectStationName(body, name string) string {
 	if name == "" {
 		return body
 	}
-	return strings.Replace(body, "#EXTM3U\n", "#EXTM3U\n#EXT-X-KAST-STATION-NAME:"+name+"\n", 1)
+	eol := "\n"
+	if strings.HasPrefix(body, "#EXTM3U\r\n") {
+		eol = "\r\n"
+	}
+	header := "#EXTM3U" + eol
+	rest, ok := strings.CutPrefix(body, header)
+	if !ok {
+		return body
+	}
+	return header + "#EXT-X-KAST-STATION-NAME:" + name + eol + rest
 }
 
 // InjectNowPlaying adds an EXT-X-DATERANGE tag carrying now-playing track
