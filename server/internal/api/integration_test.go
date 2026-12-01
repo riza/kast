@@ -10,9 +10,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/gofiber/fiber/v2"
 	"github.com/riza/kast/internal/api"
 	"github.com/riza/kast/internal/apikey"
 	"github.com/riza/kast/internal/authmanager"
@@ -28,19 +31,19 @@ import (
 	"github.com/riza/kast/internal/source"
 	"github.com/riza/kast/internal/webrtcmanager"
 	"github.com/riza/kast/internal/ytimport"
-	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // testEnv bundles the Fiber app with its components for convenient test access.
 type testEnv struct {
-	app      *fiber.App
-	auth     *authmanager.Manager
-	mounts   *mount.Manager
+	app       *fiber.App
+	auth      *authmanager.Manager
+	mounts    *mount.Manager
+	segmenter *hls.Segmenter
 	playlists *playlist.Manager
-	keys     *apikey.Manager
-	adminJWT string // JWT for the test admin created in buildTestEnv
+	keys      *apikey.Manager
+	adminJWT  string // JWT for the test admin created in buildTestEnv
 }
 
 // buildTestEnv wires all components together and returns a ready-to-test env.
@@ -95,7 +98,7 @@ func buildTestEnv(t *testing.T) *testEnv {
 	app := api.NewApp(cfg, "", auth, mounts, scanner, segmenter, src, pls, djm, ytm, nil, lsm, schedules, keys, &logLevel)
 	t.Cleanup(func() { app.Shutdown() }) //nolint:errcheck
 
-	return &testEnv{app: app, auth: auth, mounts: mounts, playlists: pls, keys: keys}
+	return &testEnv{app: app, auth: auth, mounts: mounts, segmenter: segmenter, playlists: pls, keys: keys}
 }
 
 // ── HTTP helpers ──────────────────────────────────────────────────────────────
@@ -431,6 +434,23 @@ func TestAPI_Mounts_Delete_NotFound(t *testing.T) {
 	env := buildTestEnv(t)
 	resp := env.do(t, "DELETE", "/api/mounts/noexist", nil, env.authHeaders())
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+}
+
+func TestAPI_HLSPlaylistIncludesConfiguredStationNameWithoutTrackMetadata(t *testing.T) {
+	env := buildTestEnv(t)
+	_, err := env.mounts.Create(mount.CreateRequest{Name: "/radio", SourcePassword: "password123"})
+	require.NoError(t, err)
+	require.NoError(t, env.mounts.UpdatePlayerConfig("/radio", mount.PlayerConfigUpdate{StationName: "Andy DnB"}))
+	dir := env.segmenter.MountDir("radio")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "index.m3u8"), []byte("#EXTM3U\n#EXTINF:6,\nseg00000.ts\n"), 0o644))
+
+	resp := env.do(t, http.MethodGet, "/hls/radio/index.m3u8", nil, nil)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.Equal(t, "#EXTM3U\n#EXT-X-KAST-STATION-NAME:Andy DnB\n#EXTINF:6,\nseg00000.ts\n", string(body))
 }
 
 // ── Playlists CRUD ────────────────────────────────────────────────────────────

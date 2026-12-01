@@ -6,6 +6,17 @@ import (
 	"time"
 )
 
+func TestInjectStationName(t *testing.T) {
+	body := "#EXTM3U\n#EXT-X-VERSION:7\nseg00000.ts\n"
+	want := "#EXTM3U\n#EXT-X-KAST-STATION-NAME:Café \"DnB\", Live\n#EXT-X-VERSION:7\nseg00000.ts\n"
+	if out := InjectStationName(body, "  Café \"DnB\",\nLive  "); out != want {
+		t.Errorf("expected single-line station name, got: %q", out)
+	}
+	if out := InjectStationName(body, " \t\n"); out != body {
+		t.Errorf("expected unchanged body for an unset station name, got: %q", out)
+	}
+}
+
 func TestInjectNowPlaying(t *testing.T) {
 	body := "#EXTM3U\n#EXT-X-VERSION:7\nseg00000.ts\n"
 	since := time.Date(2026, 8, 17, 12, 0, 0, 0, time.UTC)

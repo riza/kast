@@ -190,20 +190,23 @@ func NewApp(
 		}
 		c.Set("Cache-Control", "no-cache")
 
-		// Playlist responses get post-processed: LL-HLS server-control header
-		// and a now-playing EXT-X-DATERANGE tag, both injected on every request
-		// so they stay accurate as the underlying file is rewritten by ffmpeg.
+		// Inject station metadata, LL-HLS server control, and now-playing metadata
+		// into the response, not the underlying playlist rewritten by ffmpeg.
 		if filePath == "index.m3u8" {
 			data, err := os.ReadFile(filepath.Clean(fullPath))
 			if err != nil {
 				return c.SendStatus(fiber.StatusNotFound)
 			}
 			body := string(data)
-			if mt, err := mounts.Get("/" + mountName); err == nil && mt.Protocol == "LL-HLS" {
-				body = hlsutil.InjectServerControl(body)
+			name := "/" + mountName
+			if mt, err := mounts.Get(name); err == nil {
+				body = hlsutil.InjectStationName(body, mt.PlayerStationName)
+				if mt.Protocol == "LL-HLS" {
+					body = hlsutil.InjectServerControl(body)
+				}
 			}
-			if t := djm.NowPlaying("/" + mountName); t != nil {
-				body = hlsutil.InjectNowPlaying(body, t.Title, t.Artist, t.ID, djm.NowPlayingSince("/"+mountName), t.DurationMs)
+			if t := djm.NowPlaying(name); t != nil {
+				body = hlsutil.InjectNowPlaying(body, t.Title, t.Artist, t.ID, djm.NowPlayingSince(name), t.DurationMs)
 			}
 			c.Set("Content-Type", "application/vnd.apple.mpegurl")
 			return c.SendString(body)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // InjectServerControl adds the EXT-X-SERVER-CONTROL tag required for LL-HLS
@@ -15,6 +16,19 @@ func InjectServerControl(body string) string {
 		return body
 	}
 	return strings.Replace(body, "#EXTM3U\n", "#EXTM3U\n"+serverControl, 1)
+}
+
+func InjectStationName(body, name string) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, name))
+	if name == "" {
+		return body
+	}
+	return strings.Replace(body, "#EXTM3U\n", "#EXTM3U\n#EXT-X-KAST-STATION-NAME:"+name+"\n", 1)
 }
 
 // InjectNowPlaying adds an EXT-X-DATERANGE tag carrying now-playing track
