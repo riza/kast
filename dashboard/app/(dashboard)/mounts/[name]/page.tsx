@@ -127,10 +127,12 @@ function MountInfoTab({ mount, nowPlaying, onRefreshNowPlaying, history, onUpdat
   const [codec,    setCodec]    = React.useState(mount.codec)
   const [bitrate,  setBitrate]  = React.useState(mount.bitrate)
   const [protocol, setProtocol] = React.useState(mount.protocol)
+  const [mp3Enabled, setMp3Enabled] = React.useState(mount.mp3Enabled)
 
   const openEdit = () => {
     setDesc(mount.description); setGenre(mount.genre); setWebsite(mount.website)
     setCodec(mount.codec); setBitrate(mount.bitrate); setProtocol(mount.protocol)
+    setMp3Enabled(mount.mp3Enabled)
     setEditing(true)
   }
   const cancelEdit = () => setEditing(false)
@@ -138,7 +140,7 @@ function MountInfoTab({ mount, nowPlaying, onRefreshNowPlaying, history, onUpdat
   const handleSave = () => {
     setSaving(true)
     const body: UpdateMountMetadataBody = {
-      description: desc, genre, website, codec, bitrate, protocol,
+      description: desc, genre, website, codec, bitrate, protocol, mp3_enabled: mp3Enabled,
     }
     api.mounts.updateMetadata(mount.name, body)
       .then((updated) => {
@@ -147,6 +149,7 @@ function MountInfoTab({ mount, nowPlaying, onRefreshNowPlaying, history, onUpdat
           description: updated.description, genre: updated.genre,
           website: updated.website, codec: updated.codec,
           bitrate: updated.bitrate, protocol: updated.protocol,
+          mp3Enabled: updated.mp3_enabled, mp3StreamUrl: updated.mp3_stream_url,
         })
         setEditing(false)
       })
@@ -298,6 +301,18 @@ function MountInfoTab({ mount, nowPlaying, onRefreshNowPlaying, history, onUpdat
                 </SelectContent>
               </Select>
             </div>
+            <label className="flex items-center justify-between gap-2 text-[12px] text-ink-200">
+              <span>Enable direct MP3 stream</span>
+              <button
+                type="button" role="switch" aria-checked={mp3Enabled} disabled={saving}
+                onClick={() => setMp3Enabled((enabled) => !enabled)}
+                className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-k-500",
+                  mp3Enabled ? "bg-k-500" : "bg-ink-700")}
+              >
+                <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all",
+                  mp3Enabled ? "left-[18px]" : "left-0.5")} />
+              </button>
+            </label>
             {audioChanged && (
               <p className="flex items-center gap-1.5 text-[11px] text-amber-400/80 font-mono">
                 <TriangleAlert className="h-3 w-3 shrink-0" />
@@ -307,7 +322,7 @@ function MountInfoTab({ mount, nowPlaying, onRefreshNowPlaying, history, onUpdat
           </div>
         ) : (
           <div className="space-y-1.5">
-            {[["Codec", mount.codec], ["Bitrate", mount.bitrate], ["Protocol", mount.protocol]].map(([k, v]) => (
+            {[["Codec", mount.codec], ["Bitrate", mount.bitrate], ["Protocol", mount.protocol], ["Direct MP3 stream", mount.mp3Enabled ? "Enabled" : "Disabled"]].map(([k, v]) => (
               <div key={k} className="flex justify-between text-[12px]">
                 <span className="text-ink-500">{k}</span>
                 <span className="text-ink-200 font-mono">{v}</span>
@@ -335,6 +350,9 @@ function MountInfoTab({ mount, nowPlaying, onRefreshNowPlaying, history, onUpdat
         <div className="space-y-2">
           <CopyRow label="Public player" value={`${typeof window !== "undefined" ? window.location.origin : ""}/listen/${slug}`} />
           <CopyRow label="HLS playlist" value={`${base}/hls/${slug}/index.m3u8`} />
+          {mount.mp3Enabled && (
+            <CopyRow label="Direct MP3 stream" value={mount.mp3StreamUrl && !mount.mp3StreamUrl.startsWith("/") ? mount.mp3StreamUrl : `${base}/stream/${slug}.mp3`} />
+          )}
           <CopyRow label="Source input" value={`${base}/source/${slug}`} />
         </div>
       </div>

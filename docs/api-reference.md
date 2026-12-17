@@ -98,6 +98,8 @@ A mount is a named stream endpoint. The name is used as the path segment in stre
 `codec`: `"AAC"` | `"MP3"` | `"OPUS"`  
 `bitrate`: `"64k"` | `"128k"` | `"192k"` | `"320k"` etc.
 
+`mp3_enabled`: defaults to `false`. Mount API responses include `mp3_stream_url` only when enabled.
+
 ---
 
 ### `GET /api/mounts`
@@ -124,6 +126,7 @@ Create a mount.
 | `codec` | string | no | Default: `"AAC"` |
 | `bitrate` | string | no | Default: `"128k"` |
 | `protocol` | string | no | Default: `"HLS"` |
+| `mp3_enabled` | boolean | no | Enable a direct MP3 listener URL. Default: `false` |
 
 ```json
 {
@@ -151,7 +154,7 @@ Get a single mount.
 
 ### `PATCH /api/mounts/:name`
 
-Update audio config or metadata. All fields optional. Changing `codec`, `bitrate`, or `protocol` while AutoDJ is running automatically restarts it.
+Update audio config or metadata. All fields optional. Changing `codec`, `bitrate`, or `protocol` while AutoDJ is running automatically restarts it. Setting `mp3_enabled` to `true` or `false` does not restart AutoDJ.
 
 **Request**
 
@@ -1022,6 +1025,30 @@ HLS playlist and segment files. Rate-limited to 300 req/min per IP.
 | `/hls/radio/init.mp4` | fMP4 init segment (LL-HLS only) |
 
 LL-HLS clients may use `?_HLS_msn=X&_HLS_part=Y` for blocking playlist reload — Kast holds the request until that part is available.
+
+---
+
+## Direct MP3 Streaming
+
+### `GET /stream/:mount.mp3`
+
+An experimental, unauthenticated, continuous `audio/mpeg` stream for radio clients
+that do not play HLS. Enable it per mount in the dashboard (**Mounts → Info → Edit →
+Enable direct MP3 stream**) or set `mp3_enabled` via the mount API. Copy the URL from
+**Endpoint URLs**. If you use a reverse proxy, forward `/stream/*` to Kast without
+response buffering.
+
+Kast derives this stream from its local HLS audio at 128 kbps, with one shared
+encoder per mount while clients are connected. The MP3 stream has HLS delay and
+currently does not include ICY metadata. MP3 listeners are not included in HLS
+listener counts. HLS remains available independently. There is a limit of 32
+MP3 listeners per mount and 32 active MP3 relays per server.
+
+`HEAD` checks whether the mount is enabled and live without opening an audio
+connection or checking relay capacity. This endpoint allows up to 30 requests
+per minute per IP.
+
+**Errors** `404` unknown or disabled mount · `429` rate limit exceeded · `503` not live, starting, or at capacity.
 
 ---
 

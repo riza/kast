@@ -57,6 +57,8 @@ export type APIMount = {
   protocol:             string
   codec:                string
   bitrate:              string
+  mp3_enabled:          boolean
+  mp3_stream_url?:      string
   status:               "idle" | "live" | "error"
   listeners:            number
   created_at:           string
@@ -180,6 +182,7 @@ export type CreateMountBody = {
   bitrate?:        string
   codec?:          string
   protocol?:       string
+  mp3_enabled?:    boolean
 }
 
 export type UpdateMountMetadataBody = {
@@ -189,6 +192,7 @@ export type UpdateMountMetadataBody = {
   codec?:       string
   bitrate?:     string
   protocol?:    string
+  mp3_enabled?: boolean
 }
 
 export type APIUpdateMountResponse = APIMount & { autodj_restarted: boolean }

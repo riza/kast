@@ -28,6 +28,7 @@ import (
 	"github.com/riza/kast/internal/library"
 	"github.com/riza/kast/internal/livesource"
 	"github.com/riza/kast/internal/mount"
+	"github.com/riza/kast/internal/mp3"
 	"github.com/riza/kast/internal/playlist"
 	"github.com/riza/kast/internal/schedule"
 	"github.com/riza/kast/internal/source"
@@ -222,6 +223,15 @@ func NewApp(
 		return c.Next()
 	})
 
+	m3h := &handler.MP3{
+		Mounts:    mounts,
+		Segmenter: segmenter,
+		Relay:     mp3.NewHub(max(20*time.Second, 3*time.Duration(cfg.HLS.SegmentDuration)*time.Second)),
+	}
+	pub.Get("/stream/:mount.mp3", limiter.New(limiter.Config{
+		Max: 30, Expiration: time.Minute, KeyGenerator: func(c *fiber.Ctx) string { return c.IP() },
+	}), m3h.ServeHTTP)
+
 	ph := &handler.Player{Manager: mounts}
 	pub.Get("/player/:mount", ph.ServeHTTP)
 
@@ -287,7 +297,7 @@ func NewApp(
 	api.Put("/users/:id", adminOnly, uh.Update)
 	api.Delete("/users/:id", adminOnly, uh.Delete)
 
-	mh := &handler.Mounts{Manager: mounts, DJManager: djm, Webhooks: webhooks}
+	mh := &handler.Mounts{Manager: mounts, DJManager: djm, Webhooks: webhooks, PublicURL: cfg.Server.PublicURL}
 	lh := &handler.Library{Scanner: scanner, UploadDir: scanner.PrimaryUploadDir()}
 	plh := &handler.Playlists{Manager: playlists, Webhooks: webhooks}
 	djh := &handler.AutoDJ{DJManager: djm, Playlists: playlists, Scanner: scanner, Webhooks: webhooks}

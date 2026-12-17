@@ -35,6 +35,7 @@ type Mount struct {
 	Protocol       string    `json:"protocol"`
 	Codec          string    `json:"codec"`
 	Bitrate        string    `json:"bitrate"`
+	MP3Enabled     bool      `json:"mp3_enabled"`
 	Status         Status    `json:"status"`
 	Listeners      int       `json:"listeners"`
 	CreatedAt      time.Time `json:"created_at"`
@@ -56,12 +57,13 @@ type Mount struct {
 
 // MetadataUpdate is the DTO for updating a mount's editable metadata fields.
 type MetadataUpdate struct {
-	Description string `json:"description"`
-	Genre       string `json:"genre"`
-	Website     string `json:"website"`
-	Codec       string `json:"codec"`
-	Bitrate     string `json:"bitrate"`
-	Protocol    string `json:"protocol"`
+	Description *string `json:"description"`
+	Genre       *string `json:"genre"`
+	Website     *string `json:"website"`
+	Codec       string  `json:"codec"`
+	Bitrate     string  `json:"bitrate"`
+	Protocol    string  `json:"protocol"`
+	MP3Enabled  *bool   `json:"mp3_enabled"`
 }
 
 // PlayerConfigUpdate is the DTO for updating a mount's player config.
@@ -161,6 +163,7 @@ type CreateRequest struct {
 	Bitrate        string `json:"bitrate"`
 	Codec          string `json:"codec"`
 	Protocol       string `json:"protocol"`
+	MP3Enabled     bool   `json:"mp3_enabled"`
 }
 
 // Create adds a new mount.
@@ -204,17 +207,18 @@ func (m *Manager) Create(req CreateRequest) (*Mount, error) {
 	}
 
 	mt := &Mount{
-		ID:             newID(),
-		Name:           req.Name,
-		Description:    req.Description,
-		Genre:          req.Genre,
-		Website:        req.Website,
-		SourcePassword: string(pwHash),
-		Protocol:       protocol,
-		Codec:          codec,
-		Bitrate:        bitrate,
-		Status:         StatusIdle,
-		CreatedAt:      time.Now().UTC(),
+		ID:                 newID(),
+		Name:               req.Name,
+		Description:        req.Description,
+		Genre:              req.Genre,
+		Website:            req.Website,
+		SourcePassword:     string(pwHash),
+		Protocol:           protocol,
+		Codec:              codec,
+		Bitrate:            bitrate,
+		MP3Enabled:         req.MP3Enabled,
+		Status:             StatusIdle,
+		CreatedAt:          time.Now().UTC(),
 		PlayerAccent:       "#E85D2F",
 		PlayerAccentSoft:   "rgba(232,93,47,0.16)",
 		PlayerTheme:        "dark",
@@ -273,14 +277,14 @@ func (m *Manager) UpdatePlayerConfig(name string, cfg PlayerConfigUpdate) error 
 	if !ok {
 		return ErrNotFound
 	}
-	mt.PlayerStationName  = cfg.StationName
-	mt.PlayerAccent       = cfg.Accent
-	mt.PlayerAccentSoft   = cfg.AccentSoft
-	mt.PlayerTheme        = cfg.Theme
-	mt.PlayerLayout       = cfg.Layout
-	mt.PlayerAmbient      = cfg.Ambient
-	mt.PlayerShowAbout    = cfg.ShowAbout
-	mt.PlayerShowHistory  = cfg.ShowHistory
+	mt.PlayerStationName = cfg.StationName
+	mt.PlayerAccent = cfg.Accent
+	mt.PlayerAccentSoft = cfg.AccentSoft
+	mt.PlayerTheme = cfg.Theme
+	mt.PlayerLayout = cfg.Layout
+	mt.PlayerAmbient = cfg.Ambient
+	mt.PlayerShowAbout = cfg.ShowAbout
+	mt.PlayerShowHistory = cfg.ShowHistory
 	mt.PlayerShowPlaylist = cfg.ShowPlaylist
 
 	_, err := m.db.Exec(`
@@ -314,37 +318,48 @@ func (m *Manager) UpdateMetadata(name string, req MetadataUpdate) error {
 	if !ok {
 		return ErrNotFound
 	}
-	mt.Description = req.Description
-	mt.Genre       = req.Genre
-	mt.Website     = req.Website
+	next := *mt
+	if req.Description != nil {
+		next.Description = *req.Description
+	}
+	if req.Genre != nil {
+		next.Genre = *req.Genre
+	}
+	if req.Website != nil {
+		next.Website = *req.Website
+	}
 
 	codec := strings.ToUpper(req.Codec)
 	if codec != "" {
 		if !ValidCodec(codec) {
 			return fmt.Errorf("unsupported codec: %s (must be AAC, MP3, or OPUS)", codec)
 		}
-		mt.Codec = codec
+		next.Codec = codec
 	}
 	bitrate := req.Bitrate
 	if bitrate != "" {
 		if !ValidBitrate(bitrate) {
 			return fmt.Errorf("invalid bitrate: %s (must match NNNk format)", bitrate)
 		}
-		mt.Bitrate = bitrate
+		next.Bitrate = bitrate
 	}
 	protocol := strings.ToUpper(req.Protocol)
 	if protocol == "HLS" || protocol == "LL-HLS" {
-		mt.Protocol = protocol
+		next.Protocol = protocol
+	}
+	if req.MP3Enabled != nil {
+		next.MP3Enabled = *req.MP3Enabled
 	}
 
 	_, err := m.db.Exec(`
-		UPDATE mounts SET description=?, genre=?, website=?, codec=?, bitrate=?, protocol=?
+		UPDATE mounts SET description=?, genre=?, website=?, codec=?, bitrate=?, protocol=?, mp3_enabled=?
 		WHERE name=?`,
-		mt.Description, mt.Genre, mt.Website, mt.Codec, mt.Bitrate, mt.Protocol, name,
+		next.Description, next.Genre, next.Website, next.Codec, next.Bitrate, next.Protocol, btoi(next.MP3Enabled), name,
 	)
 	if err != nil {
-		slog.Error("mount: db update metadata", "err", err)
+		return fmt.Errorf("mount: update metadata: %w", err)
 	}
+	*mt = next
 	return nil
 }
 
@@ -363,8 +378,8 @@ func (m *Manager) UpdateJingleConfig(name string, cfg JingleConfigUpdate) error 
 	if cfg.EveryMinutes < 0 {
 		cfg.EveryMinutes = 0
 	}
-	mt.JinglePlaylistID   = cfg.PlaylistID
-	mt.JingleEveryTracks  = cfg.EveryTracks
+	mt.JinglePlaylistID = cfg.PlaylistID
+	mt.JingleEveryTracks = cfg.EveryTracks
 	mt.JingleEveryMinutes = cfg.EveryMinutes
 
 	_, err := m.db.Exec(`
@@ -398,14 +413,14 @@ func (m *Manager) insertDB(mt *Mount) error {
 	_, err := m.db.Exec(`
 		INSERT INTO mounts (
 			id, name, description, genre, website, source_password,
-			protocol, codec, bitrate, created_at,
+			protocol, codec, bitrate, mp3_enabled, created_at,
 			player_station_name, player_accent, player_accent_soft,
 			player_theme, player_layout,
 			player_ambient, player_show_about, player_show_history, player_show_playlist,
 			jingle_playlist_id, jingle_every_tracks, jingle_every_minutes
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		mt.ID, mt.Name, mt.Description, mt.Genre, mt.Website, mt.SourcePassword,
-		mt.Protocol, mt.Codec, mt.Bitrate, mt.CreatedAt.UTC().Format(time.RFC3339),
+		mt.Protocol, mt.Codec, mt.Bitrate, btoi(mt.MP3Enabled), mt.CreatedAt.UTC().Format(time.RFC3339),
 		mt.PlayerStationName, mt.PlayerAccent, mt.PlayerAccentSoft,
 		mt.PlayerTheme, mt.PlayerLayout,
 		btoi(mt.PlayerAmbient), btoi(mt.PlayerShowAbout), btoi(mt.PlayerShowHistory), btoi(mt.PlayerShowPlaylist),
@@ -417,7 +432,7 @@ func (m *Manager) insertDB(mt *Mount) error {
 func (m *Manager) load() error {
 	rows, err := m.db.Query(`
 		SELECT id, name, description, genre, website, source_password,
-		       protocol, codec, bitrate, created_at,
+		       protocol, codec, bitrate, mp3_enabled, created_at,
 		       player_station_name, player_accent, player_accent_soft,
 		       player_theme, player_layout,
 		       player_ambient, player_show_about, player_show_history, player_show_playlist,
@@ -430,13 +445,14 @@ func (m *Manager) load() error {
 
 	for rows.Next() {
 		var (
-			mt                                               Mount
-			createdAt                                        string
-			ambient, showAbout, showHistory, showPlaylist    int
+			mt                                            Mount
+			createdAt                                     string
+			ambient, showAbout, showHistory, showPlaylist int
+			mp3Enabled                                    int
 		)
 		if err := rows.Scan(
 			&mt.ID, &mt.Name, &mt.Description, &mt.Genre, &mt.Website, &mt.SourcePassword,
-			&mt.Protocol, &mt.Codec, &mt.Bitrate, &createdAt,
+			&mt.Protocol, &mt.Codec, &mt.Bitrate, &mp3Enabled, &createdAt,
 			&mt.PlayerStationName, &mt.PlayerAccent, &mt.PlayerAccentSoft,
 			&mt.PlayerTheme, &mt.PlayerLayout,
 			&ambient, &showAbout, &showHistory, &showPlaylist,
@@ -445,10 +461,11 @@ func (m *Manager) load() error {
 			return fmt.Errorf("mount: load scan: %w", err)
 		}
 		mt.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-		mt.Status     = StatusIdle
-		mt.PlayerAmbient      = ambient != 0
-		mt.PlayerShowAbout    = showAbout != 0
-		mt.PlayerShowHistory  = showHistory != 0
+		mt.Status = StatusIdle
+		mt.MP3Enabled = mp3Enabled != 0
+		mt.PlayerAmbient = ambient != 0
+		mt.PlayerShowAbout = showAbout != 0
+		mt.PlayerShowHistory = showHistory != 0
 		mt.PlayerShowPlaylist = showPlaylist != 0
 		cp := mt
 		m.mounts[mt.Name] = &cp

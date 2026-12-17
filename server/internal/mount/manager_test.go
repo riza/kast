@@ -248,10 +248,11 @@ func TestUpdateMetadata_Success(t *testing.T) {
 	_, err := m.Create(baseReq)
 	require.NoError(t, err)
 
+	description, genre, website := "My Stream", "Electronic", "https://example.com"
 	err = m.UpdateMetadata("/mystream", mount.MetadataUpdate{
-		Description: "My Stream",
-		Genre:       "Electronic",
-		Website:     "https://example.com",
+		Description: &description,
+		Genre:       &genre,
+		Website:     &website,
 		Codec:       "MP3",
 		Bitrate:     "256k",
 		Protocol:    "LL-HLS",
@@ -287,7 +288,7 @@ func TestUpdateMetadata_InvalidBitrate(t *testing.T) {
 
 func TestUpdateMetadata_NotFound(t *testing.T) {
 	m := newManager(t)
-	err := m.UpdateMetadata("/noexist", mount.MetadataUpdate{Description: "x"})
+	err := m.UpdateMetadata("/noexist", mount.MetadataUpdate{})
 	require.ErrorIs(t, err, mount.ErrNotFound)
 }
 
@@ -367,6 +368,31 @@ func TestPersistence_Reload(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "/mystream", got.Name)
 	assert.Equal(t, mount.StatusIdle, got.Status) // status resets to idle on load
+}
+
+func TestPersistence_MP3Output(t *testing.T) {
+	d := testDB(t)
+	m, err := mount.NewManager(d)
+	require.NoError(t, err)
+	req := baseReq
+	req.Description = "Keep this description"
+	created, err := m.Create(req)
+	require.NoError(t, err)
+	assert.False(t, created.MP3Enabled)
+
+	enabled := true
+	require.NoError(t, m.UpdateMetadata(req.Name, mount.MetadataUpdate{MP3Enabled: &enabled}))
+	m, err = mount.NewManager(d)
+	require.NoError(t, err)
+	got, err := m.Get(req.Name)
+	require.NoError(t, err)
+	assert.True(t, got.MP3Enabled)
+	assert.Equal(t, req.Description, got.Description)
+
+	require.NoError(t, m.UpdateMetadata(req.Name, mount.MetadataUpdate{Bitrate: "192k"}))
+	got, err = m.Get(req.Name)
+	require.NoError(t, err)
+	assert.True(t, got.MP3Enabled, "an omitted toggle must not disable the stream")
 }
 
 func TestPersistence_PlayerConfig(t *testing.T) {

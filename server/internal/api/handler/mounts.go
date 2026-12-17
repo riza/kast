@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/riza/kast/internal/api/respond"
@@ -16,11 +17,30 @@ type Mounts struct {
 	Manager   *mount.Manager
 	DJManager *djmanager.Manager
 	Webhooks  *webhook.Manager
+	PublicURL string
+}
+
+type mountResponse struct {
+	*mount.Mount
+	MP3StreamURL string `json:"mp3_stream_url,omitempty"`
+}
+
+func (h *Mounts) response(m *mount.Mount) mountResponse {
+	resp := mountResponse{Mount: m}
+	if m.MP3Enabled {
+		resp.MP3StreamURL = strings.TrimRight(h.PublicURL, "/") + "/stream" + m.Name + ".mp3"
+	}
+	return resp
 }
 
 // List godoc: GET /api/mounts
 func (h *Mounts) List(c *fiber.Ctx) error {
-	return respond.OK(c, h.Manager.List())
+	mounts := h.Manager.List()
+	out := make([]mountResponse, 0, len(mounts))
+	for _, m := range mounts {
+		out = append(out, h.response(m))
+	}
+	return respond.OK(c, out)
 }
 
 // Get godoc: GET /api/mounts/:name
@@ -30,7 +50,7 @@ func (h *Mounts) Get(c *fiber.Ctx) error {
 	if errors.Is(err, mount.ErrNotFound) {
 		return respond.Error(c, fiber.StatusNotFound, "mount not found")
 	}
-	return respond.OK(c, mt)
+	return respond.OK(c, h.response(mt))
 }
 
 // Create godoc: POST /api/mounts
@@ -49,7 +69,7 @@ func (h *Mounts) Create(c *fiber.Ctx) error {
 	if h.Webhooks != nil {
 		h.Webhooks.Emit("mount.created", mt)
 	}
-	return respond.Created(c, mt)
+	return respond.Created(c, h.response(mt))
 }
 
 // Update godoc: PATCH /api/mounts/:name
@@ -70,7 +90,10 @@ func (h *Mounts) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return respond.Error(c, fiber.StatusBadRequest, err.Error())
 	}
-	mt, _ := h.Manager.Get(name)
+	mt, err := h.Manager.Get(name)
+	if err != nil {
+		return respond.Error(c, fiber.StatusNotFound, "mount not found")
+	}
 
 	// Restart AutoDJ if audio config changed and a session is running.
 	autodjRestarted := false
@@ -91,10 +114,10 @@ func (h *Mounts) Update(c *fiber.Ctx) error {
 		h.Webhooks.Emit("mount.metadata.updated", mt)
 	}
 	type updateResp struct {
-		*mount.Mount
+		mountResponse
 		AutoDJRestarted bool `json:"autodj_restarted"`
 	}
-	return respond.OK(c, updateResp{Mount: mt, AutoDJRestarted: autodjRestarted})
+	return respond.OK(c, updateResp{mountResponse: h.response(mt), AutoDJRestarted: autodjRestarted})
 }
 
 // Delete godoc: DELETE /api/mounts/:name

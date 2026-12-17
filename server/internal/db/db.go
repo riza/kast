@@ -54,6 +54,7 @@ func migrate(db *sql.DB) error {
 			protocol             TEXT NOT NULL DEFAULT 'HLS',
 			codec                TEXT NOT NULL DEFAULT 'AAC',
 			bitrate              TEXT NOT NULL DEFAULT '128k',
+			mp3_enabled          INTEGER NOT NULL DEFAULT 0,
 			created_at           TEXT NOT NULL,
 			player_station_name  TEXT NOT NULL DEFAULT '',
 			player_accent        TEXT NOT NULL DEFAULT '#E85D2F',
@@ -145,6 +146,7 @@ func migrate(db *sql.DB) error {
 	// SQLite returns "duplicate column name" when the column already exists;
 	// that's the steady-state and we ignore it.
 	for _, alter := range []string{
+		`ALTER TABLE mounts ADD COLUMN mp3_enabled          INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE mounts ADD COLUMN jingle_playlist_id   TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE mounts ADD COLUMN jingle_every_tracks  INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE mounts ADD COLUMN jingle_every_minutes INTEGER NOT NULL DEFAULT 0`,

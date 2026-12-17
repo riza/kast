@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gofiber/fiber/v2"
 	"github.com/riza/kast/internal/api"
 	"github.com/riza/kast/internal/apikey"
 	"github.com/riza/kast/internal/authmanager"
@@ -28,19 +29,18 @@ import (
 	"github.com/riza/kast/internal/source"
 	"github.com/riza/kast/internal/webrtcmanager"
 	"github.com/riza/kast/internal/ytimport"
-	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // testEnv bundles the Fiber app with its components for convenient test access.
 type testEnv struct {
-	app      *fiber.App
-	auth     *authmanager.Manager
-	mounts   *mount.Manager
+	app       *fiber.App
+	auth      *authmanager.Manager
+	mounts    *mount.Manager
 	playlists *playlist.Manager
-	keys     *apikey.Manager
-	adminJWT string // JWT for the test admin created in buildTestEnv
+	keys      *apikey.Manager
+	adminJWT  string // JWT for the test admin created in buildTestEnv
 }
 
 // buildTestEnv wires all components together and returns a ready-to-test env.
@@ -411,6 +411,43 @@ func TestAPI_Mounts_Update(t *testing.T) {
 	_ = m
 	assert.Equal(t, "My Radio Station", body["description"])
 	assert.Equal(t, "Electronic", body["genre"])
+}
+
+func TestAPI_Mounts_MP3Output(t *testing.T) {
+	env := buildTestEnv(t)
+	headers := env.authHeaders()
+	resp := env.do(t, http.MethodPost, "/api/mounts", jsonBody(map[string]string{
+		"name": "/radio", "source_password": "password123", "description": "My station",
+	}), headers)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	body := readJSON(t, resp.Body)
+	resp.Body.Close()
+	assert.Equal(t, false, body["mp3_enabled"])
+	assert.NotContains(t, body, "mp3_stream_url")
+
+	const stream = "/stream/radio.mp3"
+	resp = env.do(t, http.MethodGet, stream, nil, nil)
+	resp.Body.Close()
+	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+
+	resp = env.do(t, http.MethodPatch, "/api/mounts/radio", jsonBody(map[string]bool{"mp3_enabled": true}), headers)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body = readJSON(t, resp.Body)
+	resp.Body.Close()
+	assert.Equal(t, true, body["mp3_enabled"])
+	assert.Equal(t, "http://localhost:8080"+stream, body["mp3_stream_url"])
+	assert.Equal(t, "My station", body["description"])
+	assert.Equal(t, false, body["autodj_restarted"])
+
+	resp = env.do(t, http.MethodGet, stream, nil, nil)
+	resp.Body.Close()
+	assert.Equal(t, http.StatusServiceUnavailable, resp.StatusCode)
+
+	resp = env.do(t, http.MethodPatch, "/api/mounts/radio", jsonBody(map[string]bool{"mp3_enabled": false}), headers)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body = readJSON(t, resp.Body)
+	resp.Body.Close()
+	assert.NotContains(t, body, "mp3_stream_url")
 }
 
 func TestAPI_Mounts_Delete(t *testing.T) {

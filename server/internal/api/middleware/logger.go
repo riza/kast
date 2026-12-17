@@ -16,9 +16,12 @@ func Logger() fiber.Handler {
 			"method", c.Method(),
 			"path", c.Path(),
 			"status", c.Response().StatusCode(),
-			"bytes", len(c.Response().Body()),
 			"duration_ms", time.Since(start).Milliseconds(),
 			"remote", c.IP(),
+		}
+		// Body() consumes a streaming response instead of returning its size.
+		if !c.Response().IsBodyStream() {
+			args = append(args, "bytes", len(c.Response().Body()))
 		}
 		slog.Debug("request", args...)
 		return err

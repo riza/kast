@@ -15,6 +15,7 @@ import { SettingsContext } from "@/app/(dashboard)/layout"
 
 export type Mount = {
   id: string; name: string; protocol: string; codec: string; bitrate: string
+  mp3Enabled: boolean; mp3StreamUrl?: string
   listeners: number; status: "idle" | "live" | "error"; created: string
   description: string; genre: string; website: string
   playerStationName: string; playerAccent: string; playerAccentSoft: string
@@ -27,6 +28,7 @@ export function adaptApiMount(m: APIMount): Mount {
   return {
     id: m.id, name: m.name, protocol: m.protocol || "HLS",
     codec: m.codec || "AAC", bitrate: m.bitrate || "128k",
+    mp3Enabled: m.mp3_enabled ?? false, mp3StreamUrl: m.mp3_stream_url,
     listeners: m.listeners, status: m.status as Mount["status"],
     created: m.created_at.slice(0, 10), description: m.description,
     genre: m.genre, website: m.website,

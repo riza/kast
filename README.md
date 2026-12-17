@@ -16,6 +16,7 @@ A lightweight, self-hosted internet radio streaming server. Drop in audio files,
 ## Features
 
 - **HLS Streaming** — Serve audio as HTTP Live Streaming, playable in any modern browser or media player
+- **Direct MP3 Streaming (experimental)** — [Opt in per mount](docs/api-reference.md#direct-mp3-streaming) for radio clients that do not support HLS
 - **AutoDJ** — Automatic playback with sequential or shuffle modes, crossfade, skip and queue management
 - **Media Library** — Scan directories for audio files, upload via browser, import from YouTube
 - **Playlists** — Create and manage playlists; assign them to mounts for continuous playback
