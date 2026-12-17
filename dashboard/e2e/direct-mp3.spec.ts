@@ -27,7 +27,7 @@ test("a mount can opt in to a browser-playable direct MP3 stream", async ({ page
     expect(head.status()).toBe(200)
     expect(head.headers()["content-type"]).toBe("audio/mpeg")
 
-    // Use the browser's native audio element on another origin, as Navidrome does.
+    // Exercise cross-origin playback using the browser's native audio element.
     await page.evaluate(src => {
       const audio = document.createElement("audio")
       audio.id = "mp3-test-audio"
@@ -43,6 +43,21 @@ test("a mount can opt in to a browser-playable direct MP3 stream", async ({ page
       const audio = element as HTMLAudioElement
       return { playing: !audio.paused && audio.currentTime > 0.5, error: audio.error?.message ?? null }
     }), { timeout: 15_000 }).toEqual({ playing: true, error: null })
+
+    // The same stream must also work through the dashboard's single-port proxy.
+    const proxied = await page.evaluate(async path => {
+      const response = await fetch(path, { signal: AbortSignal.timeout(10_000) })
+      const reader = response.body!.getReader()
+      try {
+        const { value } = await reader.read()
+        return { status: response.status, type: response.headers.get("content-type"), bytes: value?.byteLength ?? 0 }
+      } finally {
+        await reader.cancel()
+      }
+    }, `/stream/${slug}.mp3`)
+    expect(proxied.status).toBe(200)
+    expect(proxied.type).toBe("audio/mpeg")
+    expect(proxied.bytes).toBeGreaterThan(0)
 
     await page.getByRole("button", { name: "Edit", exact: true }).click()
     await expect(mp3Toggle).toBeChecked()

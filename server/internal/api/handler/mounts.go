@@ -90,7 +90,10 @@ func (h *Mounts) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return respond.Error(c, fiber.StatusBadRequest, err.Error())
 	}
-	mt, _ := h.Manager.Get(name)
+	mt, err := h.Manager.Get(name)
+	if err != nil {
+		return respond.Error(c, fiber.StatusNotFound, "mount not found")
+	}
 
 	// Restart AutoDJ if audio config changed and a session is running.
 	autodjRestarted := false

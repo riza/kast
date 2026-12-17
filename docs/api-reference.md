@@ -1044,7 +1044,11 @@ currently does not include ICY metadata. MP3 listeners are not included in HLS
 listener counts. HLS remains available independently. There is a limit of 32
 MP3 listeners per mount and 32 active MP3 relays per server.
 
-**Errors** `404` unknown or disabled mount · `503` not live, starting, or at capacity.
+`HEAD` checks whether the mount is enabled and live without opening an audio
+connection or checking relay capacity. This endpoint allows up to 30 requests
+per minute per IP.
+
+**Errors** `404` unknown or disabled mount · `429` rate limit exceeded · `503` not live, starting, or at capacity.
 
 ---
 

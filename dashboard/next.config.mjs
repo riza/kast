@@ -24,6 +24,7 @@ const nextConfig = {
     return [
       { source: "/api/:path*",    destination: `${api}/api/:path*` },
       { source: "/hls/:path*",    destination: `${api}/hls/:path*` },
+      { source: "/stream/:path*", destination: `${api}/stream/:path*` },
       { source: "/source/:path*", destination: `${api}/source/:path*` },
       { source: "/whep/:path*",   destination: `${api}/whep/:path*` },
       { source: "/public/:path*", destination: `${api}/public/:path*` },
