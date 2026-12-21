@@ -13,6 +13,10 @@ A lightweight, self-hosted internet radio streaming server. Drop in audio files,
 [![Docker](https://img.shields.io/docker/pulls/riza/kast)](https://hub.docker.com/r/riza/kast)
 -->
 
+![Kast dashboard on desktop and phone](docs/screenshots/dashboard-preview.png)
+
+More screens are in [docs/screenshots.md](docs/screenshots.md).
+
 ## Features
 
 - **HLS Streaming** — Serve audio as HTTP Live Streaming, playable in any modern browser or media player
