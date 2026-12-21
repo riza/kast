@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { flushSync } from "react-dom"
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
@@ -13,7 +14,7 @@ import {
 import {
   Plus, ListMusic, Trash2, Search, Check, Play, GripVertical,
   Loader2, CheckCircle2, XCircle,
-  ChevronRight, ChevronDown, Folder, FolderOpen, Minus, Music,
+  ChevronRight, ChevronDown, ChevronLeft, Folder, FolderOpen, Minus, Music, Pencil,
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -267,9 +268,10 @@ function FolderRow({ node, selected, expanded, onToggleExpand, onToggleFolder, o
 
 // ── Add Tracks Dialog ──
 
-function AddTracksDialog({ open, onOpenChange, library, existingPaths, onAdd }: {
+function AddTracksDialog({ open, onOpenChange, library, existingPaths, onAdd, returnFocusRef }: {
   open: boolean; onOpenChange: (v: boolean) => void
   library: Track[]; existingPaths: string[]; onAdd: (paths: string[]) => void
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>
 }) {
   const [search, setSearch]   = React.useState("")
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
@@ -328,7 +330,13 @@ function AddTracksDialog({ open, onOpenChange, library, existingPaths, onAdd }: 
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="sm:max-w-xl p-0 gap-0 bg-ink-900 border-ink-800 flex flex-col overflow-hidden max-h-[82vh]">
+      <DialogContent className="sm:max-w-xl p-0 gap-0 bg-ink-900 border-ink-800 flex flex-col overflow-hidden max-h-[82vh]"
+        onCloseAutoFocus={(e) => {
+          // A tapped button is not focused in WebKit, so return focus to the opener explicitly.
+          if (!returnFocusRef.current?.isConnected) return
+          e.preventDefault()
+          returnFocusRef.current.focus()
+        }}>
 
         {/* Header */}
         <DialogHeader className="shrink-0 px-5 pt-5 pb-4 border-b border-ink-800">
@@ -475,8 +483,8 @@ function TrackRow({ track, index, onRemove,
       <div className="text-right font-mono text-[12px] text-ink-500">{track.duration}</div>
 
       {/* Remove */}
-      <div className={cn("flex items-center justify-end transition-opacity", hovered ? "opacity-100" : "opacity-0")}>
-        <button onClick={onRemove}
+      <div className={cn("flex items-center justify-end transition-opacity md:focus-within:opacity-100", hovered ? "opacity-100" : "md:opacity-0")}>
+        <button onClick={onRemove} aria-label={`Remove ${track.title}`}
           className="flex h-6 w-6 items-center justify-center text-ink-500 hover:bg-ink-800 hover:text-red-400 transition-colors">
           <Trash2 className="h-3 w-3" />
         </button>
@@ -487,9 +495,10 @@ function TrackRow({ track, index, onRemove,
 
 // ── Playlist Detail ──
 
-function PlaylistDetail({ playlist, library, onChange, onDelete }: {
+function PlaylistDetail({ playlist, library, onChange, onDelete, onBack, backRef }: {
   playlist: Playlist; library: Track[]
   onChange: (updated: Playlist) => void; onDelete: () => void
+  onBack: () => void; backRef: React.Ref<HTMLButtonElement>
 }) {
   const [addOpen, setAddOpen]         = React.useState(false)
   const [nameEdit, setNameEdit]       = React.useState(false)
@@ -497,6 +506,13 @@ function PlaylistDetail({ playlist, library, onChange, onDelete }: {
   const [trackFilter, setTrackFilter] = React.useState("")
   const [dragIndex, setDragIndex]     = React.useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null)
+  const renameRef = React.useRef<HTMLButtonElement>(null)
+  const addOpenerRef = React.useRef<HTMLButtonElement | null>(null)
+
+  const openAdd = (e: React.MouseEvent<HTMLButtonElement>) => {
+    addOpenerRef.current = e.currentTarget
+    setAddOpen(true)
+  }
 
   const tracksByPath = React.useMemo(() => new Map(library.map((t) => [t.path, t])), [library])
   const tracks = playlist.trackPaths.map((p) => tracksByPath.get(p)).filter((t): t is Track => t !== undefined)
@@ -522,34 +538,55 @@ function PlaylistDetail({ playlist, library, onChange, onDelete }: {
     toast.success("Track removed")
   }
 
+  const closeNameEdit = () => {
+    flushSync(() => setNameEdit(false))
+    renameRef.current?.focus()
+  }
+
   const saveName = () => {
     if (nameValue.trim()) { onChange({ ...playlist, name: nameValue.trim() }); toast.success("Renamed") }
-    setNameEdit(false)
+    closeNameEdit()
+  }
+
+  const cancelName = () => {
+    setNameValue(playlist.name)
+    closeNameEdit()
   }
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Header */}
-      <div className="shrink-0 border-b border-ink-800 px-8 pb-6 pt-8">
-        <div className="flex items-start justify-between gap-4">
+      <div className="shrink-0 border-b border-ink-800 px-4 pb-5 pt-3 md:px-8 md:pb-6 md:pt-8">
+        <button ref={backRef} type="button" onClick={onBack} aria-label="Back to playlists"
+          className="-ml-2 mb-2 flex h-11 items-center gap-1 px-2 text-[13px] text-ink-400 hover:text-ink-200 transition-colors md:hidden">
+          <ChevronLeft className="h-4 w-4" /> Playlists
+        </button>
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0">
             {nameEdit ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
-                  className="border-b border-ink-600 bg-transparent text-[22px] font-bold tracking-tight text-ink-100 focus:border-k-500 focus:outline-none"
+                  aria-label="Playlist name"
+                  className="w-full min-w-0 border-b border-ink-600 bg-transparent text-[22px] font-bold tracking-tight text-ink-100 focus:border-k-500 focus:outline-none md:w-auto"
                   value={nameValue}
                   onChange={(e) => setNameValue(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") saveName(); if (e.key === "Escape") { setNameEdit(false); setNameValue(playlist.name) } }}
+                  onKeyDown={(e) => { if (e.key === "Enter") saveName(); if (e.key === "Escape") cancelName() }}
                   autoFocus
                 />
                 <button onClick={saveName} className="h-7 px-3 bg-k-500 hover:bg-k-400 text-white text-[12px] font-semibold">Save</button>
-                <button onClick={() => { setNameEdit(false); setNameValue(playlist.name) }} className="h-7 px-3 border border-ink-800 hover:bg-ink-800 text-[12px] text-ink-400">Cancel</button>
+                <button onClick={cancelName} className="h-7 px-3 border border-ink-800 hover:bg-ink-800 text-[12px] text-ink-400">Cancel</button>
               </div>
             ) : (
-              <h1 className="cursor-text truncate text-[22px] font-bold tracking-tight text-ink-100 hover:opacity-80 transition-opacity"
-                onClick={() => setNameEdit(true)} title="Click to rename">
-                {playlist.name}
-              </h1>
+              <div className="flex min-w-0 items-start gap-1.5">
+                <h1 className="min-w-0 cursor-text break-words text-[22px] font-bold tracking-tight text-ink-100 hover:opacity-80 transition-opacity md:truncate"
+                  onClick={() => setNameEdit(true)} title="Click to rename">
+                  {playlist.name}
+                </h1>
+                <button ref={renameRef} type="button" onClick={() => setNameEdit(true)} aria-label={`Rename ${playlist.name}`}
+                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center text-ink-500 hover:bg-ink-800 hover:text-ink-200 transition-colors">
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )}
             <p className="mt-1 font-mono text-[11px] text-ink-500">
               {tracks.length} track{tracks.length !== 1 ? "s" : ""}
@@ -558,13 +595,13 @@ function PlaylistDetail({ playlist, library, onChange, onDelete }: {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <button onClick={() => setAddOpen(true)}
+            <button onClick={openAdd}
               className="flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium bg-k-500 text-white hover:bg-k-600 transition-colors">
               <Plus className="h-3 w-3" /> Add tracks
             </button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <button className="h-8 w-8 flex items-center justify-center border border-ink-800 hover:bg-red-500/10 hover:border-red-500/30 text-ink-500 hover:text-red-400 transition-colors">
+                <button aria-label="Delete playlist" className="h-8 w-8 flex items-center justify-center border border-ink-800 hover:bg-red-500/10 hover:border-red-500/30 text-ink-500 hover:text-red-400 transition-colors">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </AlertDialogTrigger>
@@ -589,14 +626,23 @@ function PlaylistDetail({ playlist, library, onChange, onDelete }: {
         {tracks.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-ink-500">
             <ListMusic className="h-10 w-10 opacity-20" />
-            <p className="text-[12.5px]">Playlist is empty</p>
-            <button onClick={() => setAddOpen(true)}
+            {missingCount > 0 ? (
+              <div className="px-6 text-center">
+                <p className="text-[12.5px] text-ink-300">No playlist tracks are available</p>
+                <p className="mt-1 text-[12px]">
+                  {missingCount} file{missingCount !== 1 ? "s are" : " is"} missing from the library. Rescan the library or add tracks.
+                </p>
+              </div>
+            ) : (
+              <p className="text-[12.5px]">Playlist is empty</p>
+            )}
+            <button onClick={openAdd}
               className="flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium bg-k-500 text-white hover:bg-k-600 transition-colors">
               <Plus className="h-3 w-3" /> Add tracks
             </button>
           </div>
         ) : (
-          <div className="px-5 py-4">
+          <div className="px-4 py-4 md:px-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-mono text-[10.5px] font-medium uppercase tracking-wider text-ink-500">
                 Tracks
@@ -630,7 +676,7 @@ function PlaylistDetail({ playlist, library, onChange, onDelete }: {
               <button type="button"
                 className="grid w-full items-center gap-3 px-1 py-3 text-left text-ink-600 hover:text-ink-300 transition-colors"
                 style={{ gridTemplateColumns: "20px 20px 1fr" }}
-                onClick={() => setAddOpen(true)}>
+                onClick={openAdd}>
                 <div /><div className="flex justify-center"><Plus className="h-3.5 w-3.5" /></div>
                 <span className="text-[12.5px]">Add track…</span>
               </button>
@@ -640,7 +686,7 @@ function PlaylistDetail({ playlist, library, onChange, onDelete }: {
       </div>
 
       <AddTracksDialog open={addOpen} onOpenChange={setAddOpen} library={library}
-        existingPaths={playlist.trackPaths}
+        existingPaths={playlist.trackPaths} returnFocusRef={addOpenerRef}
         onAdd={(paths) => onChange({ ...playlist, trackPaths: [...playlist.trackPaths, ...paths] })}
       />
     </div>
@@ -1068,6 +1114,10 @@ export default function PlaylistsPage() {
   const [dirtyIds, setDirtyIds]     = React.useState<Set<string>>(new Set())
   const [newOpen, setNewOpen]       = React.useState(false)
   const [ytOpen, setYtOpen]         = React.useState(false)
+  // Phones show either the list or the selected playlist; md+ shows both panes.
+  const [showDetail, setShowDetail] = React.useState(false)
+  const backRef = React.useRef<HTMLButtonElement>(null)
+  const rowRefs = React.useRef(new Map<string, HTMLButtonElement>())
 
   const tracksByPath = React.useMemo(() => new Map(library.map((t) => [t.path, t])), [library])
 
@@ -1096,6 +1146,16 @@ export default function PlaylistsPage() {
 
   const selected = playlists.find((p) => p.id === selectedId) ?? null
 
+  const openPlaylist = (id: string) => {
+    flushSync(() => { setSelectedId(id); setShowDetail(true) })
+    backRef.current?.focus()
+  }
+
+  const backToList = () => {
+    flushSync(() => setShowDetail(false))
+    if (selectedId) rowRefs.current.get(selectedId)?.focus()
+  }
+
   const updatePlaylist = (updated: Playlist) => {
     const prev = playlists.find((p) => p.id === updated.id)
     const changed = prev && (JSON.stringify(prev.trackPaths) !== JSON.stringify(updated.trackPaths) || prev.mode !== updated.mode)
@@ -1112,7 +1172,7 @@ export default function PlaylistsPage() {
       .then(() => {
         setPlaylists((prev) => prev.filter((p) => p.id !== id))
         setDirtyIds((d) => { const n = new Set(d); n.delete(id); return n })
-        if (selectedId === id) setSelectedId(playlists.find((p) => p.id !== id)?.id ?? null)
+        if (selectedId === id) { setSelectedId(playlists.find((p) => p.id !== id)?.id ?? null); setShowDetail(false) }
         toast.success("Playlist deleted")
       })
       .catch((err) => toast.error(`Delete failed: ${err.message}`))
@@ -1122,7 +1182,7 @@ export default function PlaylistsPage() {
     api.playlists.create({ name, mode: "sequential", crossfade_ms: 2000, track_paths: [] })
       .then((p) => {
         const newPl = adaptApiPlaylist(p)
-        setPlaylists((prev) => [newPl, ...prev]); setSelectedId(newPl.id)
+        setPlaylists((prev) => [newPl, ...prev]); setSelectedId(newPl.id); setShowDetail(true)
         toast.success(`Playlist "${name}" created`)
       })
       .catch((err) => toast.error(`Create failed: ${err.message}`))
@@ -1165,10 +1225,10 @@ export default function PlaylistsPage() {
   }
 
   return (
-    <div className="-mx-8 -my-10 flex overflow-hidden" style={{ height: "calc(100vh - 56px)" }}>
+    <div className="-mx-4 -my-6 flex overflow-hidden md:-mx-8 md:-my-10" style={{ height: "calc(100dvh - 56px)" }}>
 
       {/* Playlist rail */}
-      <aside className="w-60 shrink-0 flex flex-col border-r border-ink-800 bg-ink-900">
+      <aside className={cn("w-full shrink-0 flex-col border-r border-ink-800 bg-ink-900 md:flex md:w-60", showDetail ? "hidden" : "flex")}>
         <div className="flex shrink-0 items-center justify-between border-b border-ink-800 px-4 py-4">
           <h2 className="text-[13px] font-semibold text-ink-100">Playlists</h2>
           <div className="flex items-center gap-1">
@@ -1200,7 +1260,8 @@ export default function PlaylistsPage() {
               const dur = totalDurationLabel(pl.trackPaths, tracksByPath)
               const isActive = selectedId === pl.id
               return (
-                <button key={pl.id} type="button" onClick={() => setSelectedId(pl.id)}
+                <button key={pl.id} type="button" onClick={() => openPlaylist(pl.id)}
+                  ref={(el) => { if (el) rowRefs.current.set(pl.id, el); else rowRefs.current.delete(pl.id) }}
                   className={cn("w-full px-3 py-2.5 text-left transition-colors",
                     isActive ? "bg-ink-800 border border-ink-700" : "border border-transparent hover:bg-ink-800/50"
                   )}>
@@ -1221,11 +1282,12 @@ export default function PlaylistsPage() {
       </aside>
 
       {/* Detail panel */}
-      <main className="flex flex-1 flex-col overflow-hidden bg-ink-950">
+      <main className={cn("min-w-0 flex-1 flex-col overflow-hidden bg-ink-950 md:flex", showDetail ? "flex" : "hidden")}>
         {selected ? (
           <PlaylistDetail
             key={selected.id} playlist={selected} library={library}
             onChange={updatePlaylist} onDelete={() => deletePlaylist(selected.id)}
+            onBack={backToList} backRef={backRef}
           />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-ink-500">
@@ -1250,6 +1312,7 @@ export default function PlaylistsPage() {
         onCreated={(pl) => {
           setPlaylists((prev) => [pl, ...prev])
           setSelectedId(pl.id)
+          setShowDetail(true)
           // Reload library so newly downloaded tracks resolve in the detail panel
           api.library.list()
             .then((ts) => setLibrary(ts.map(adaptApiTrack)))

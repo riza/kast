@@ -176,7 +176,9 @@
 .kast-row { transition: background-color 120ms ease; }
 .kast-row:hover { background: rgba(255, 255, 255, 0.025); }
 .kast-row .row-actions { opacity: 0; transition: opacity 120ms; }
-.kast-row:hover .row-actions { opacity: 1; }
+.kast-row:hover .row-actions,
+.kast-row:focus-within .row-actions { opacity: 1; }
+@media (hover: none) { .kast-row .row-actions { opacity: 1; } }
 
 [data-sonner-toaster] {
   --border-radius: 6px !important;
