@@ -101,7 +101,7 @@ function CreateMountDialog({ onCreated }: { onCreated: (m: Mount) => void }) {
   return (
     <>
       <button onClick={() => setOpen(true)}
-        className="h-9 px-3.5 bg-k-500 hover:bg-k-400 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors">
+        className="h-9 px-3.5 shrink-0 whitespace-nowrap bg-k-500 hover:bg-k-400 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors">
         <Plus className="h-3.5 w-3.5" /> New Mount
       </button>
 
@@ -204,6 +204,7 @@ function Sparkline({ data }: { data: number[] }) {
 // ── Page ──
 
 const POLL_INTERVAL = 5_000
+const mobileLabel = "md:hidden mb-0.5 text-[10.5px] uppercase tracking-wider text-ink-500 font-mono"
 
 export default function MountsPage() {
   const router = useRouter()
@@ -261,8 +262,8 @@ export default function MountsPage() {
       </div>
 
       {/* Filters */}
-      <div className="mt-6 flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="relative min-w-48 flex-1 max-w-sm">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-500 h-3.5 w-3.5" />
           <input
             className="h-8 w-full bg-transparent border border-ink-800 rounded-md pl-8 pr-3 text-[12px] text-ink-100 placeholder:text-ink-600 focus:border-k-500/50 focus:outline-none"
@@ -288,7 +289,7 @@ export default function MountsPage() {
 
       {/* Table */}
       <div className="mt-5 border-t border-ink-800">
-        <div className="grid grid-cols-[minmax(0,1.4fr)_80px_140px_minmax(0,1fr)_60px_64px] gap-3 px-1 py-2 text-[10.5px] uppercase tracking-wider text-ink-500 font-mono border-b border-ink-800">
+        <div className="hidden md:grid grid-cols-[minmax(0,1.4fr)_80px_140px_minmax(0,1fr)_60px_64px] gap-3 px-1 py-2 text-[10.5px] uppercase tracking-wider text-ink-500 font-mono border-b border-ink-800">
           <div>Mount</div><div>Protocol</div><div>Codec / Bitrate</div>
           <div>Activity</div><div className="text-right">Lsnr</div><div />
         </div>
@@ -306,29 +307,44 @@ export default function MountsPage() {
           filtered.map((mount) => (
             <div
               key={mount.id}
-              className="kast-row grid grid-cols-[minmax(0,1.4fr)_80px_140px_minmax(0,1fr)_60px_64px] gap-3 px-1 py-3 items-center border-b border-ink-800/60 cursor-pointer"
+              className="kast-row grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.4fr)_80px_140px_minmax(0,1fr)_60px_64px] gap-x-3 gap-y-2.5 md:gap-3 px-1 py-3 items-center border-b border-ink-800/60 cursor-pointer"
               onClick={() => router.push(`/mounts/${toSlug(mount.name)}`)}
             >
               <div className="flex items-center gap-2 min-w-0">
                 <PulseDot status={mount.status} />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[13.5px] text-ink-100 truncate">{mount.name}</span>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 md:flex-nowrap">
+                    <span className="min-w-0 break-all md:truncate font-mono text-[13.5px] text-ink-100">{mount.name}</span>
                     {mount.protocol === "LL-HLS" && (
                       <span className="text-[9.5px] px-1.5 py-px rounded bg-k-500/10 border border-k-500/30 text-k-300 font-mono shrink-0">low-latency</span>
                     )}
                   </div>
-                  <div className="text-[11px] text-ink-500 font-mono mt-0.5">created {mount.created}</div>
+                  <div className="text-[11px] text-ink-500 font-mono mt-0.5">
+                    <span className="md:hidden"><span>{mount.status}</span> · </span>created {mount.created}
+                  </div>
                 </div>
               </div>
-              <span className={cn("text-[11px] font-mono", mount.protocol === "LL-HLS" ? "text-k-400" : "text-ink-300")}>
-                {mount.protocol}
-              </span>
-              <span className="text-[12px] font-mono text-ink-300">
-                {[mount.codec, mount.bitrate].filter(Boolean).join(" · ") || "—"}
-              </span>
-              <Sparkline data={mountHistory[mount.id] ?? [mount.listeners]} />
-              <span className="text-right text-[12.5px] font-mono text-ink-100">{mount.listeners}</span>
+              <div className="col-span-2 order-last grid grid-cols-3 gap-3 pl-3.5 md:contents">
+                <div className="min-w-0">
+                  <div className={mobileLabel}>Protocol</div>
+                  <span className={cn("text-[11px] font-mono", mount.protocol === "LL-HLS" ? "text-k-400" : "text-ink-300")}>
+                    {mount.protocol}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className={mobileLabel}>Codec</div>
+                  <span className="text-[12px] font-mono text-ink-300">
+                    {[mount.codec, mount.bitrate].filter(Boolean).join(" · ") || "—"}
+                  </span>
+                </div>
+                <div className="hidden md:block">
+                  <Sparkline data={mountHistory[mount.id] ?? [mount.listeners]} />
+                </div>
+                <div className="min-w-0 md:text-right">
+                  <div className={mobileLabel}>Listeners</div>
+                  <span className="text-[12.5px] font-mono text-ink-100">{mount.listeners}</span>
+                </div>
+              </div>
               <div className="row-actions flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
                 <KBtn title="Copy HLS URL" onClick={() => {
                   const base = (publicUrl || `${window.location.protocol}//${window.location.hostname}:8080`).replace(/\/$/, "")
@@ -337,7 +353,7 @@ export default function MountsPage() {
                 }}>
                   <Copy className="h-3 w-3" />
                 </KBtn>
-                <KBtn onClick={() => router.push(`/mounts/${toSlug(mount.name)}`)}>
+                <KBtn title={`Open ${mount.name}`} onClick={() => router.push(`/mounts/${toSlug(mount.name)}`)}>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </KBtn>
               </div>

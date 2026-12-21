@@ -180,14 +180,17 @@ function ScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={v => !v && onClose()}>
-      <DialogContent className="max-w-lg bg-ink-950 border-ink-800 text-ink-100">
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] bg-ink-950 border-ink-800 text-ink-100"
+      >
         <DialogHeader>
           <DialogTitle className="text-[15px] font-semibold">
             {existing ? "Edit schedule" : "Add schedule"}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5 py-1">
+        <div className="-mx-1 min-h-0 space-y-5 overflow-y-auto px-1 py-1">
           {/* Name */}
           <div className="space-y-1.5">
             <Label className="text-[12px] text-ink-400 font-mono">Name</Label>
@@ -201,10 +204,10 @@ function ScheduleDialog({
 
           {/* Mount + Playlist */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label className="text-[12px] text-ink-400 font-mono">Mount</Label>
               <Select value={form.mount} onValueChange={v => setForm(f => ({ ...f, mount: v }))}>
-                <SelectTrigger className="text-[13px] bg-ink-900 border-ink-700 text-ink-100">
+                <SelectTrigger className="w-full max-w-full sm:w-fit text-[13px] bg-ink-900 border-ink-700 text-ink-100 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate">
                   <SelectValue placeholder="Select mount" />
                 </SelectTrigger>
                 <SelectContent className="bg-ink-950 border-ink-800 text-ink-100">
@@ -216,10 +219,10 @@ function ScheduleDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label className="text-[12px] text-ink-400 font-mono">Playlist</Label>
               <Select value={form.playlist} onValueChange={v => setForm(f => ({ ...f, playlist: v }))}>
-                <SelectTrigger className="text-[13px] bg-ink-900 border-ink-700 text-ink-100">
+                <SelectTrigger className="w-full max-w-full sm:w-fit text-[13px] bg-ink-900 border-ink-700 text-ink-100 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate">
                   <SelectValue placeholder="Select playlist" />
                 </SelectTrigger>
                 <SelectContent className="bg-ink-950 border-ink-800 text-ink-100">
@@ -264,8 +267,10 @@ function ScheduleDialog({
                     type="button"
                     onClick={() => toggleDay(d.bit)}
                     title={d.long}
+                    aria-label={d.long}
+                    aria-pressed={selected}
                     className={cn(
-                      "flex-1 h-9 rounded text-[12px] font-mono border transition-colors",
+                      "flex-1 h-11 sm:h-9 rounded text-[12px] font-mono border transition-colors",
                       selected
                         ? "bg-k-500/15 border-k-500/40 text-k-400"
                         : "bg-ink-900 border-ink-700 text-ink-500 hover:border-ink-600 hover:text-ink-300",
@@ -310,23 +315,24 @@ function ScheduleDialog({
               <p className="text-[11px] text-ink-500">Disabled schedules never fire</p>
             </div>
             <Switch
+              aria-label="Enabled"
               checked={form.enabled}
               onCheckedChange={v => setForm(f => ({ ...f, enabled: v }))}
             />
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="flex-row justify-end gap-2">
           <button
             onClick={onClose}
-            className="px-3 py-1.5 text-[12.5px] text-ink-400 hover:text-ink-200 transition-colors"
+            className="min-h-11 px-3 py-1.5 text-[12.5px] text-ink-400 sm:min-h-0 hover:text-ink-200 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-[12.5px] font-medium bg-k-500 text-white hover:bg-k-600 disabled:opacity-50 transition-colors"
+            className="flex min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded text-[12.5px] font-medium bg-k-500 sm:min-h-0 text-white hover:bg-k-600 disabled:opacity-50 transition-colors"
           >
             {saving ? (
               <span className="h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
@@ -369,6 +375,8 @@ function DayBadges({ mask }: { mask: number }) {
 
 // ── Row ───────────────────────────────────────────────────────────────────────
 
+const wideScheduleColumns = "@min-[42rem]:grid-cols-[1.4fr_1fr_minmax(0,1.4fr)_1fr_80px_80px]"
+
 function ScheduleRow({
   s, playlistName, onToggle, onEdit, onDelete,
 }: {
@@ -379,7 +387,12 @@ function ScheduleRow({
   onDelete:     (s: APISchedule) => void
 }) {
   return (
-    <div className="grid grid-cols-[1.4fr_1fr_minmax(0,1.4fr)_1fr_80px_80px] gap-4 px-4 py-3.5 items-center border-b border-ink-800/60 last:border-0">
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(9.5rem,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b border-ink-800/60 px-3 py-3.5 last:border-0 @min-[42rem]:gap-4 @min-[42rem]:px-4",
+        wideScheduleColumns,
+      )}
+    >
       {/* Name */}
       <div className="min-w-0 flex items-center gap-2">
         <span
@@ -388,11 +401,11 @@ function ScheduleRow({
             s.enabled ? "bg-emerald-500" : "bg-ink-600",
           )}
         />
-        <span className="text-[12.5px] text-ink-100 truncate" title={s.name}>{s.name}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere] text-[12.5px] text-ink-100 @min-[42rem]:truncate" title={s.name}>{s.name}</span>
       </div>
 
       {/* Mount */}
-      <div className="font-mono text-[12px] text-ink-300 truncate" title={s.mount}>{s.mount}</div>
+      <div className="min-w-0 [overflow-wrap:anywhere] font-mono text-[12px] text-ink-300 @min-[42rem]:truncate" title={s.mount}>{s.mount}</div>
 
       {/* Days */}
       <div className="flex flex-col gap-0.5">
@@ -405,12 +418,13 @@ function ScheduleRow({
         <div className="font-mono text-[12.5px] text-ink-200">
           {minutesToHHMM(s.start_minutes)}–{minutesToHHMM(s.end_minutes)}
         </div>
-        <div className="text-[11px] text-ink-500 truncate" title={playlistName}>{playlistName}</div>
+        <div className="[overflow-wrap:anywhere] text-[11px] text-ink-500 @min-[42rem]:truncate" title={playlistName}>{playlistName}</div>
       </div>
 
       {/* Enabled toggle */}
-      <div className="flex justify-center">
-        <Switch checked={s.enabled} onCheckedChange={() => onToggle(s)} />
+      <div className="flex items-center gap-3 @min-[42rem]:justify-center">
+        <Switch aria-label="Active" checked={s.enabled} onCheckedChange={() => onToggle(s)} />
+        <span className="text-[11px] text-ink-400 @min-[42rem]:hidden">Active</span>
       </div>
 
       {/* Actions */}
@@ -418,14 +432,14 @@ function ScheduleRow({
         <button
           onClick={() => onEdit(s)}
           title="Edit"
-          className="h-7 w-7 rounded hover:bg-ink-800 text-ink-500 hover:text-ink-200 flex items-center justify-center transition-colors"
+          className="size-11 rounded @min-[42rem]:size-7 hover:bg-ink-800 text-ink-500 hover:text-ink-200 flex items-center justify-center transition-colors"
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
         <button
           onClick={() => onDelete(s)}
           title="Delete"
-          className="h-7 w-7 rounded hover:bg-red-500/10 text-ink-500 hover:text-red-400 flex items-center justify-center transition-colors"
+          className="size-11 rounded @min-[42rem]:size-7 hover:bg-red-500/10 text-ink-500 hover:text-red-400 flex items-center justify-center transition-colors"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -531,7 +545,7 @@ export default function ScheduledPlaylistsPage() {
         <button
           onClick={openCreate}
           disabled={mounts.length === 0 || playlists.length === 0}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium bg-k-500 text-white hover:bg-k-600 disabled:opacity-50 transition-colors shrink-0"
+          className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium bg-k-500 sm:min-h-0 text-white hover:bg-k-600 disabled:opacity-50 transition-colors shrink-0"
           title={mounts.length === 0 ? "Create a mount first" : playlists.length === 0 ? "Create a playlist first" : ""}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -574,8 +588,13 @@ export default function ScheduledPlaylistsPage() {
 
       {/* Table */}
       {!isLoading && schedules && schedules.length > 0 && (
-        <div className="border border-ink-800 rounded-lg overflow-hidden">
-          <div className="grid grid-cols-[1.4fr_1fr_minmax(0,1.4fr)_1fr_80px_80px] gap-4 px-4 py-2 bg-ink-900/60 border-b border-ink-800 text-[10.5px] uppercase tracking-wider text-ink-500 font-mono">
+        <div className="@container overflow-hidden rounded-lg border border-ink-800">
+          <div
+            className={cn(
+              "hidden gap-4 px-4 py-2 bg-ink-900/60 border-b border-ink-800 text-[10.5px] uppercase tracking-wider text-ink-500 font-mono @min-[42rem]:grid",
+              wideScheduleColumns,
+            )}
+          >
             <div>Name</div>
             <div>Mount</div>
             <div>Days</div>
